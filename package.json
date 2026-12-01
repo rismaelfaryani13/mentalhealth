@@ -1,0 +1,12 @@
+{
+  "name": "temanjiwa",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss --config ./tailwind.config.js --input ./tailwind.input.css --output ./tailwind.generated.css --minify",
+    "start": "npm run build:css && node server.js"
+  },
+  "dependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}
