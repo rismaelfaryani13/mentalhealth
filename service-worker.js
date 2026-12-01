@@ -1,9 +1,11 @@
-const CACHE_NAME = 'temanjiwa-v11';
+const CACHE_NAME = 'temanjiwa-v12';
 const ASSETS = [
     './index.html',
+    './tailwind.generated.css',
     './style.css',
     './questionnaire-data.js',
     './app.js',
+    './water-illustration.svg',
     './icon.svg',
     './icon-192.png',
     './icon-512.png',
