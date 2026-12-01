@@ -17,7 +17,10 @@
  *    - Yang memiliki akses: Siapa saja (Anyone)   <-- WAJIB PILIH "SIAPA SAJA" agar responden web bisa kirim
  * 8. Klik "Terapkan" (Deploy) > Jika diminta izin, klik "Beri Akses" (Authorize access) > "Lanjutan" (Advanced) > "Buka TemanJiwa (tidak aman)".
  * 9. Salin URL Aplikasi Web (format: https://script.google.com/macros/s/.../exec).
- * 10. Masukkan URL tersebut pada pengaturan Akun Pemilik di web TemanJiwa.
+ * 10. Tambahkan Script Property ADMIN_READ_TOKEN dengan token acak kuat.
+ * 11. Simpan token yang sama sebagai GOOGLE_SHEETS_READ_TOKEN dan URL deployment
+ *     sebagai GOOGLE_SHEETS_WEBAPP_URL di environment server TemanJiwa.
+ * 12. Batasi akses spreadsheet langsung (Restricted); pembacaan admin melalui webhook.
  */
 
 var QUESTION_HEADERS = [
@@ -153,9 +156,27 @@ function doPost(e) {
 }
 
 function doGet(e) {
+  var parameters = e && e.parameter ? e.parameter : {};
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getActiveSheet();
   ensureHeaders(sheet);
+
+  if (parameters.action === "responses") {
+    var expectedToken = PropertiesService.getScriptProperties().getProperty("ADMIN_READ_TOKEN");
+    if (!expectedToken || parameters.token !== expectedToken) {
+      return ContentService
+        .createTextOutput(JSON.stringify({ success: false, error: "Unauthorized" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        success: true,
+        rows: sheet.getDataRange().getDisplayValues()
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   return ContentService
     .createTextOutput(JSON.stringify({ 
       status: "active", 
