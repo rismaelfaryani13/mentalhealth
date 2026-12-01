@@ -1,4 +1,4 @@
-const CACHE_NAME = 'temanjiwa-v10';
+const CACHE_NAME = 'temanjiwa-v11';
 const ASSETS = [
     './index.html',
     './style.css',

@@ -80,7 +80,7 @@
     <script src="questionnaire-data.js"></script>
 
     <!-- Application Script (Cache-Busted for instant updates) -->
-    <script defer src="app.js?v=2.12"></script>
+    <script defer src="app.js?v=2.13"></script>
 
     <!-- Alpine.js & Plugins CDN -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -227,6 +227,10 @@
                             class="w-full py-3.5 rounded-full bg-white border border-[#E9EEF7] text-[#1E293B] font-medium hover:bg-[#F8FAFD] transition-all text-sm">
                         Sudah punya akun? Masuk
                     </button>
+                    <button type="button" @click="$store.app.handleSecretDevTrigger()"
+                            class="w-full py-2 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition-colors">
+                        Akses Dashboard Admin
+                    </button>
                 </div>
             </section>
 
@@ -342,6 +346,10 @@
                         </p>
                     </div>
                 </form>
+                <button type="button" @click="$store.app.handleSecretDevTrigger()"
+                        class="mt-4 px-4 py-2 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition-colors">
+                    Akses Dashboard Admin
+                </button>
             </section>
 
             <!-- 4. REGISTER SCREEN (CENTERED) -->
@@ -2495,7 +2503,7 @@
         <div x-show="$store.app.showSecretDevModal"
              role="dialog"
              aria-modal="true"
-             aria-label="Akses khusus pengembang"
+             aria-label="Akses khusus admin"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="opacity-0 scale-95"
              x-transition:enter-end="opacity-100 scale-100"
@@ -2509,25 +2517,25 @@
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
                         <span class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center text-sm font-bold">🔐</span>
-                        <h3 class="text-sm font-bold text-[#1E293B]">Akses Khusus Pengembang</h3>
+                        <h3 class="text-sm font-bold text-[#1E293B]">Login Admin</h3>
                     </div>
                     <button @click="$store.app.showSecretDevModal = false" class="p-1 rounded-full text-slate-400 hover:text-slate-600">
                         <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
                 </div>
                 <p class="text-xs text-[#64748B] leading-relaxed">
-                    Masukkan kredensial khusus pemilik aplikasi untuk mengakses rekapitulasi data instrumen kuesioner.
+                    Masukkan kredensial admin untuk membuka dashboard. Kata sandi harus disetel sebagai secret <code>DEV_PASSWORD</code> di server.
                 </p>
                 <form @submit.prevent="$store.app.submitSecretDevLogin()" class="space-y-3">
                     <div>
-                        <label class="block text-[11px] font-semibold text-[#1E293B] mb-1">Username</label>
-                        <input type="text" x-model="$store.app.devLoginInput.username" required autocomplete="off"
+                        <label class="block text-[11px] font-semibold text-[#1E293B] mb-1">Email Admin</label>
+                        <input type="email" x-model="$store.app.devLoginInput.username" required autocomplete="username"
                                class="w-full px-4 py-2.5 rounded-xl bg-[#F8FAFD] border border-[#E9EEF7] text-xs text-[#1E293B] focus:bg-white focus:border-[#568BFF] focus:outline-none"
-                               placeholder="Username">
+                               placeholder="risma@temanjiwa.id">
                     </div>
                     <div>
                         <label class="block text-[11px] font-semibold text-[#1E293B] mb-1">Kata Sandi</label>
-                        <input type="password" x-model="$store.app.devLoginInput.password" required autocomplete="off"
+                        <input type="password" x-model="$store.app.devLoginInput.password" required autocomplete="current-password"
                                class="w-full px-4 py-2.5 rounded-xl bg-[#F8FAFD] border border-[#E9EEF7] text-xs text-[#1E293B] focus:bg-white focus:border-[#568BFF] focus:outline-none"
                                placeholder="••••••••">
                     </div>
@@ -2538,7 +2546,7 @@
                         </button>
                         <button type="submit"
                                 class="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm">
-                            Verifikasi
+                            Masuk Dashboard
                         </button>
                     </div>
                 </form>
@@ -2560,7 +2568,7 @@
              x-transition:leave-end="opacity-0 scale-95"
              class="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
              style="display: none;">
-            <div class="bg-white rounded-3xl border border-[#E9EEF7] p-6 max-w-2xl w-full shadow-2xl max-h-[90vh] flex flex-col space-y-4"
+            <div class="bg-white rounded-3xl border border-[#E9EEF7] p-5 sm:p-7 max-w-6xl w-full shadow-2xl max-h-[95vh] flex flex-col space-y-4"
                  @click.outside="$store.app.showDeveloperPanelModal = false">
                 
                 <!-- Modal Header -->
@@ -2571,8 +2579,8 @@
                         </div>
                         <div>
                             <div class="flex items-center gap-2">
-                                <h3 class="text-base font-bold text-[#1E293B]">Panel Rekap Kuesioner (Developer)</h3>
-                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Terverifikasi: re</span>
+                                <h3 class="text-base font-bold text-[#1E293B]">Dashboard Admin Kuesioner</h3>
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Akses Admin</span>
                             </div>
                             <p class="text-xs text-[#64748B]">Peneliti: Risma Elfaryani (STMIK IKMI Cirebon)</p>
                         </div>
@@ -2582,29 +2590,49 @@
                     </button>
                 </div>
 
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="rounded-2xl bg-slate-900 text-white p-4">
+                        <p class="text-[11px] text-slate-300">Total responden</p>
+                        <p class="text-2xl font-black mt-1" x-text="$store.app.getAdminSummary().total"></p>
+                    </div>
+                    <div class="rounded-2xl bg-emerald-50 border border-emerald-100 p-4">
+                        <p class="text-[11px] text-emerald-700">Rerata usia</p>
+                        <p class="text-2xl font-black text-emerald-950 mt-1" x-text="$store.app.getAdminSummary().averageAge"></p>
+                    </div>
+                    <div class="rounded-2xl bg-blue-50 border border-blue-100 p-4">
+                        <p class="text-[11px] text-blue-700">Laki-laki</p>
+                        <p class="text-2xl font-black text-blue-950 mt-1" x-text="$store.app.getAdminSummary().male"></p>
+                    </div>
+                    <div class="rounded-2xl bg-rose-50 border border-rose-100 p-4">
+                        <p class="text-[11px] text-rose-700">Perempuan</p>
+                        <p class="text-2xl font-black text-rose-950 mt-1" x-text="$store.app.getAdminSummary().female"></p>
+                    </div>
+                </div>
+
                 <!-- Google Spreadsheet Integration Box -->
                 <div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 border border-emerald-200 space-y-3">
                     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                         <div>
                             <div class="flex items-center gap-2">
                                 <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
-                                    Google Sheets Active
+                                    LIVE GOOGLE SHEETS
                                 </span>
-                                <span class="text-xs font-bold text-slate-700">Skripsi Risma Elfaryani</span>
+                                <span class="text-xs font-bold text-slate-700">Diperbarui otomatis tiap 30 detik</span>
                             </div>
                             <div class="text-2xl font-black text-emerald-950 flex items-baseline gap-2 mt-1">
                                 <span x-text="$store.app.getMasterRekapCount()"></span>
-                                <span class="text-xs font-semibold text-emerald-700">Responden Terverifikasi (61 Pertanyaan)</span>
+                                <span class="text-xs font-semibold text-emerald-700">Responden dari spreadsheet</span>
                             </div>
                             <p class="text-[11px] text-slate-600 mt-0.5 truncate max-w-md">
                                 URL: <a href="https://docs.google.com/spreadsheets/d/1vjYnoduryaryCUgbzxB93yzRwzezAIHC0DqhahKUkM4/edit?usp=sharing" target="_blank" class="text-emerald-700 underline font-semibold hover:text-emerald-900">docs.google.com/spreadsheets/...</a>
                             </p>
+                            <p class="text-[10px] text-slate-500 mt-1" x-text="$store.app.adminLastSyncAt ? 'Sinkron terakhir: ' + $store.app.adminLastSyncAt.toLocaleTimeString('id-ID') : 'Menunggu sinkronisasi pertama...'"></p>
                         </div>
                         <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap justify-end">
                             <button type="button" @click="$store.app.syncWithGoogleSheets(true)"
                                     class="px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-bold text-xs shadow-xs hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer">
                                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-600" :class="{ 'animate-spin': $store.app.isSyncingGSheet }"></i>
-                                <span>Tarik Data Terbaru</span>
+                                <span>Segarkan Data</span>
                             </button>
                             <a href="https://docs.google.com/spreadsheets/d/1vjYnoduryaryCUgbzxB93yzRwzezAIHC0DqhahKUkM4/edit?usp=sharing" target="_blank"
                                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer">
@@ -2653,26 +2681,44 @@
                             </button>
                         </div>
                         <p class="text-[10px] text-slate-500 mt-1">
-                            Kode Apps Script telah tersedia di file <code class="px-1 rounded bg-white text-emerald-800 font-mono font-bold">google_apps_script.js</code> (Buka Ekstensi > Apps Script di Google Sheets Anda).
+                            Untuk sinkronisasi admin, set Script Property <code>ADMIN_READ_TOKEN</code> di Apps Script, lalu set <code>GOOGLE_SHEETS_READ_TOKEN</code> dan <code>GOOGLE_SHEETS_WEBAPP_URL</code> sebagai server secrets. Batasi spreadsheet ke akses Restricted.
                         </p>
                     </div>
                 </div>
 
                 <!-- List of Respondents -->
-                <div class="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[40vh]">
-                    <div class="flex items-center justify-between text-xs text-[#64748B] font-semibold px-1">
-                        <span>Daftar Seluruh Responden Terkumpul</span>
-                        <span x-text="'Total: ' + $store.app.getMasterRekapCount() + ' Responden'"></span>
+                <div class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
+                    <div x-show="$store.app.adminSyncError" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700" x-text="$store.app.adminSyncError"></div>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-800">Daftar responden</h4>
+                            <p class="text-[11px] text-slate-500" x-text="'Menampilkan ' + $store.app.getFilteredMasterRekapList().length + ' dari ' + $store.app.getMasterRekapCount() + ' responden'"></p>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="search" x-model="$store.app.adminSearch" placeholder="Cari nama, usia, status..."
+                                   aria-label="Cari responden"
+                                   class="w-full sm:w-64 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-emerald-500">
+                            <select x-model="$store.app.adminGenderFilter" aria-label="Filter jenis kelamin"
+                                    class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-emerald-500">
+                                <option value="">Semua jenis kelamin</option>
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
                     </div>
                     
-                    <template x-if="$store.app.getMasterRekapCount() === 0">
+                    <template x-if="$store.app.getMasterRekapCount() === 0 && !$store.app.adminSyncError">
                         <div class="p-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                            Belum ada data kuesioner yang tersimpan. Klik "Tarik Data Terbaru" untuk menyinkronkan dari Google Spreadsheet.
+                            Memuat rekap kuesioner dari Google Spreadsheet...
                         </div>
                     </template>
 
-                    <template x-for="(resp, idx) in $store.app.getMasterRekapList()" :key="resp.id || idx">
-                        <div class="p-3.5 rounded-2xl bg-[#F8FAFD] border border-[#E9EEF7] flex items-center justify-between text-xs hover:bg-white hover:border-[#CBD5E1] transition-all">
+                    <template x-if="$store.app.getMasterRekapCount() > 0 && $store.app.getFilteredMasterRekapList().length === 0">
+                        <div class="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl">Tidak ada responden yang cocok dengan pencarian.</div>
+                    </template>
+
+                    <template x-for="(resp, idx) in $store.app.getFilteredMasterRekapList()" :key="resp.id || idx">
+                        <div class="p-3.5 rounded-2xl bg-[#F8FAFD] border border-[#E9EEF7] grid grid-cols-[1fr_auto] items-center gap-3 text-xs hover:bg-white hover:border-[#CBD5E1] transition-all">
                             <div class="flex items-center gap-3">
                                 <div class="w-7 h-7 rounded-xl bg-white border border-[#CBD5E1] flex items-center justify-center font-bold text-slate-700 text-[11px]" x-text="idx + 1"></div>
                                 <div>
@@ -2693,6 +2739,20 @@
                             <div class="text-right">
                                 <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">61 Jawaban Lengkap</span>
                                 <div class="text-[10px] text-slate-400 mt-1" x-text="resp.submittedFormatted || (resp.submittedAt ? new Date(resp.submittedAt).toLocaleDateString('id-ID') : '-')"></div>
+                                <button type="button" @click="$store.app.toggleAdminResponse(resp.id)"
+                                        :aria-expanded="$store.app.adminExpandedRespondentId === resp.id"
+                                        class="mt-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-emerald-400 text-[10px] font-semibold">
+                                    <span x-text="$store.app.adminExpandedRespondentId === resp.id ? 'Tutup jawaban' : 'Lihat jawaban'"></span>
+                                </button>
+                            </div>
+                            <div x-show="$store.app.adminExpandedRespondentId === resp.id" class="col-span-full grid md:grid-cols-2 gap-2 pt-3 border-t border-slate-200">
+                                <template x-for="answer in $store.app.getAdminQuestionList(resp)" :key="answer.number">
+                                    <div class="rounded-xl bg-white border border-slate-100 p-3">
+                                        <p class="text-[10px] font-bold text-slate-500" x-text="'Pertanyaan ' + answer.number"></p>
+                                        <p class="text-xs font-semibold text-slate-800 mt-1" x-text="answer.label"></p>
+                                        <p class="text-xs text-slate-600 mt-1 whitespace-pre-wrap" x-text="answer.answer"></p>
+                                    </div>
+                                </template>
                             </div>
                         </div>
                     </template>
@@ -2700,10 +2760,10 @@
 
                 <!-- Modal Footer -->
                 <div class="pt-3 border-t border-[#E9EEF7] flex items-center justify-between text-xs">
-                    <button type="button" @click="$store.app.clearMasterRekap()"
+                    <button type="button" @click="$store.app.logoutDeveloper()"
                             class="text-rose-600 hover:text-rose-700 font-semibold hover:underline flex items-center gap-1">
-                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        Reset Data Rekap
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        Keluar Admin
                     </button>
                     <button type="button" @click="$store.app.showDeveloperPanelModal = false"
                             class="px-5 py-2.5 rounded-full bg-slate-900 text-white font-semibold hover:bg-slate-800 transition-all">
@@ -2719,7 +2779,7 @@
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./service-worker.js?v=10')
+                navigator.serviceWorker.register('./service-worker.js?v=11')
                     .then(registration => {
                         registration.addEventListener('updatefound', () => {
                             const worker = registration.installing;

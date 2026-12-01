@@ -51,6 +51,12 @@ document.addEventListener('alpine:init', () => {
             webAppUrl: localStorage.getItem('temanjiwa_gsheet_webapp_url') || 'https://script.google.com/macros/s/AKfycbyKVubO_gsd_Nbe4vj_afVutfYkwI3p1QloqZ_OJvYkYg4RLV4oxOpJvFVVyCUH_6H4QA/exec'
         },
         isSyncingGSheet: false,
+        adminResponses: [],
+        adminSyncError: '',
+        adminLastSyncAt: null,
+        adminSearch: '',
+        adminGenderFilter: '',
+        adminExpandedRespondentId: '',
         googleSheetInputUrl: localStorage.getItem('temanjiwa_gsheet_webapp_url') || 'https://script.google.com/macros/s/AKfycbyKVubO_gsd_Nbe4vj_afVutfYkwI3p1QloqZ_OJvYkYg4RLV4oxOpJvFVVyCUH_6H4QA/exec',
 
         // Auth State
@@ -256,8 +262,11 @@ document.addEventListener('alpine:init', () => {
             this.initRealtimeClock();
             this.initViewportHeight();
             this.checkDeveloperSession();
-            this.syncWithGoogleSheets(false); // Automatically pull live Google Spreadsheet responses
-            setTimeout(() => this.pushPendingLocalResponsesToGoogleSheet(false), 2500);
+            setInterval(() => {
+                if (this.isDeveloper && this.showDeveloperPanelModal && !this.isSyncingGSheet) {
+                    this.syncWithGoogleSheets(false);
+                }
+            }, 30000);
 
             // Register discrete developer keyboard shortcut (Ctrl+Shift+D or Alt+D)
             window.addEventListener('keydown', (e) => {
@@ -2154,16 +2163,13 @@ Pesan Curhat Pengguna: ${promptText}`;
                 // Format record for rekap_kuesioner.json
                 const record = this.buildQuestionnaireRecord();
 
-                // 1. Save to master responses list in localStorage
-                this.saveToMasterRekap(record);
-
-                // 2. Try sending to server if running on Node / PHP
+                // 1. Try sending to server if running on Node / PHP
                 this.sendResponseToServer(record);
 
-                // 3. Send response to live Google Spreadsheet
+                // 2. Send response to live Google Spreadsheet
                 this.sendResponseToGoogleSheet(record);
 
-                // 4. Trigger download of rekap_kuesioner.json file ONLY if developer
+                // 3. Trigger download of rekap_kuesioner.json file ONLY if developer
                 if (this.isDeveloper) {
                     this.downloadRekapJson(record);
                     this.showToast('Kuesioner selesai & data tersimpan di rekap_kuesioner.json! 🎉');
@@ -2209,10 +2215,10 @@ Pesan Curhat Pengguna: ${promptText}`;
         },
 
         submitSecretDevLogin() {
-            const username = (this.devLoginInput.username || '').trim();
+            const email = (this.devLoginInput.username || '').trim();
             const password = (this.devLoginInput.password || '').trim();
-            if (!username || !password) {
-                this.showToast('Username dan kata sandi wajib diisi.');
+            if (!email || !password) {
+                this.showToast('Email dan kata sandi wajib diisi.');
                 return;
             }
 
@@ -2220,13 +2226,13 @@ Pesan Curhat Pengguna: ${promptText}`;
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password })
+                body: JSON.stringify({ email, password })
             }).then(async response => {
                 const data = await response.json();
                 if (!response.ok || !data.success) {
                     this.showToast(response.status === 503
-                        ? 'Akses pengembang belum dikonfigurasi pada server.'
-                        : 'Kredensial pengembang tidak valid.');
+                        ? 'Password admin belum dikonfigurasi pada server.'
+                        : 'Kredensial admin tidak valid.');
                     this.devLoginInput.password = '';
                     return;
                 }
@@ -2235,7 +2241,7 @@ Pesan Curhat Pengguna: ${promptText}`;
                 this.showSecretDevModal = false;
                 this.devLoginInput.username = '';
                 this.devLoginInput.password = '';
-                this.showToast('Akses Pengembang Diverifikasi 🔐');
+                this.showToast('Akses admin diverifikasi 🔐');
                 this.openDeveloperPanel();
             }).catch(() => {
                 this.showToast('Server autentikasi pengembang tidak dapat dijangkau.');
@@ -2248,32 +2254,79 @@ Pesan Curhat Pengguna: ${promptText}`;
                 return;
             }
             this.showDeveloperPanelModal = true;
+            this.syncWithGoogleSheets(false);
             setTimeout(() => this.initLucideIcons(), 50);
         },
 
-        getMasterRekapCount() {
+        async logoutDeveloper() {
+            let logoutFailed = false;
             try {
-                const list = JSON.parse(localStorage.getItem('temanjiwa_rekap_kuesioner_all') || '[]');
-                return list.length;
-            } catch (e) {
-                return 0;
+                const response = await fetch('./api/developer/logout', {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
+                if (!response.ok) logoutFailed = true;
+            } catch (error) {
+                logoutFailed = true;
             }
+            this.isDeveloper = false;
+            this.showDeveloperPanelModal = false;
+            this.adminResponses = [];
+            this.adminLastSyncAt = null;
+            localStorage.removeItem('temanjiwa_is_developer');
+            this.showToast(logoutFailed
+                ? 'Dashboard ditutup, tetapi sesi server belum dapat dicabut.'
+                : 'Anda telah keluar dari dashboard admin.');
+        },
+
+        getMasterRekapCount() {
+            return this.adminResponses.length;
         },
 
         getMasterRekapList() {
-            try {
-                return JSON.parse(localStorage.getItem('temanjiwa_rekap_kuesioner_all') || '[]');
-            } catch (e) {
-                return [];
-            }
+            return this.adminResponses;
         },
 
-        clearMasterRekap() {
-            if (!this.isDeveloper) return;
-            if (confirm('Apakah Anda yakin ingin mereset seluruh arsip rekap data kuesioner pada perangkat ini?')) {
-                localStorage.removeItem('temanjiwa_rekap_kuesioner_all');
-                this.showToast('Seluruh arsip data kuesioner berhasil direset.');
-            }
+        getFilteredMasterRekapList() {
+            const query = this.adminSearch.trim().toLocaleLowerCase('id-ID');
+            return this.adminResponses.filter(response => {
+                const respondent = response.respondent || {};
+                const matchesQuery = !query || [
+                    respondent.name,
+                    respondent.age,
+                    respondent.gender,
+                    respondent.status
+                ].some(value => String(value || '').toLocaleLowerCase('id-ID').includes(query));
+                const matchesGender = !this.adminGenderFilter || respondent.gender === this.adminGenderFilter;
+                return matchesQuery && matchesGender;
+            });
+        },
+
+        getAdminSummary() {
+            const respondents = this.adminResponses.map(response => response.respondent || {});
+            const ages = respondents.map(respondent => Number(respondent.age)).filter(age => Number.isFinite(age) && age > 0);
+            return {
+                total: respondents.length,
+                averageAge: ages.length ? (ages.reduce((total, age) => total + age, 0) / ages.length).toFixed(1) : '-',
+                male: respondents.filter(respondent => respondent.gender === 'Laki-laki').length,
+                female: respondents.filter(respondent => respondent.gender === 'Perempuan').length
+            };
+        },
+
+        toggleAdminResponse(id) {
+            this.adminExpandedRespondentId = this.adminExpandedRespondentId === id ? '' : id;
+        },
+
+        getAdminQuestionList(response) {
+            const questions = (window.TEMANJIWA_QUESTIONNAIRE?.sections || [])
+                .flatMap(section => section.questions);
+            return questions.map(question => ({
+                number: question.number,
+                label: question.text || `${question.left} - ${question.right}`,
+                answer: response.answers && response.answers['q' + question.number] !== undefined
+                    ? response.answers['q' + question.number]
+                    : '-'
+            }));
         },
 
         // Helper: Robust CSV parser supporting quotes & newlines inside cells
@@ -2318,106 +2371,65 @@ Pesan Curhat Pengguna: ${promptText}`;
 
         // Sync data directly from Google Spreadsheet
         async syncWithGoogleSheets(showToastNotif = false) {
+            if (!this.isDeveloper) return null;
             this.isSyncingGSheet = true;
+            this.adminSyncError = '';
             try {
-                let masterList = JSON.parse(localStorage.getItem('temanjiwa_rekap_kuesioner_all') || '[]');
-                let fetchedFromSheet = false;
+                const response = await fetch('./api/developer/responses', {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!response.ok) {
+                    throw new Error(response.status === 401
+                        ? 'Sesi admin berakhir. Silakan masuk kembali.'
+                        : 'Google Sheets tidak dapat disinkronkan.');
+                }
+                const rows = this.parseCSVToRows(await response.text());
+                if (!rows.length || rows[0].length < 5 || rows[0][0].trim().toLowerCase() !== 'timestamp') {
+                    throw new Error('Format data Google Sheets tidak dikenali.');
+                }
+                const masterList = [];
+                for (let r = 1; r < rows.length; r++) {
+                    const row = rows[r];
+                    if (!row || row.length < 5 || !row[1]) continue;
 
-                // 1. Try fetching directly from user's live Google Spreadsheet
-                try {
-                    const csvUrl = (this.googleSheetConfig.csvUrl || 'https://docs.google.com/spreadsheets/d/1vjYnoduryaryCUgbzxB93yzRwzezAIHC0DqhahKUkM4/gviz/tq?tqx=out:csv') + '&t=' + Date.now();
-                    const res = await fetch(csvUrl);
-                    if (res.ok) {
-                        const csvText = await res.text();
-                        const rows = this.parseCSVToRows(csvText);
-                        if (rows && rows.length > 1) {
-                            for (let r = 1; r < rows.length; r++) {
-                                const row = rows[r];
-                                if (!row || row.length < 5 || !row[1]) continue;
-
-                                const timestamp = row[0] || '';
-                                const name = row[1].trim();
-                                const age = parseInt(row[2], 10) || null;
-                                const gender = row[3] ? row[3].trim() : '';
-                                const status = row[4] ? row[4].trim() : '';
-
-                                const answers = {};
-                                answers['q1'] = name;
-                                if (age) answers['q2'] = age.toString();
-                                answers['q3'] = gender;
-                                answers['q4'] = status;
-
-                                for (let qNum = 5; qNum <= 61; qNum++) {
-                                    answers['q' + qNum] = (row[qNum] !== undefined ? row[qNum].trim() : '');
-                                }
-                                const normalizedAnswers = this.normalizeQuestionnaireAnswers(answers, 'RESP-GSheet-' + r);
-                                Object.keys(normalizedAnswers).forEach(key => {
-                                    answers[key] = normalizedAnswers[key];
-                                });
-
-                                const respId = 'RESP-GSheet-' + r.toString().padStart(3, '0');
-                                const existingIdx = masterList.findIndex(item => 
-                                    (item.respondent && item.respondent.name.toLowerCase() === name.toLowerCase() && item.submittedAt === timestamp) ||
-                                    item.id === respId
-                                );
-
-                                const recordObj = {
-                                    id: respId,
-                                    source: 'Google Spreadsheet',
-                                    submittedAt: timestamp,
-                                    submittedFormatted: timestamp,
-                                    respondent: {
-                                        name: name,
-                                        age: age,
-                                        gender: gender,
-                                        status: status,
-                                        accountEmail: `${name.toLowerCase().replace(/[^a-z0-9]/g, '')}@responden.id`
-                                    },
-                                    answers: answers,
-                                    otherAnswers: {}
-                                };
-
-                                if (existingIdx >= 0) {
-                                    masterList[existingIdx] = { ...masterList[existingIdx], ...recordObj };
-                                } else {
-                                    masterList.push(recordObj);
-                                }
-                            }
-                            fetchedFromSheet = true;
-                        }
+                    const timestamp = row[0] || '';
+                    const name = row[1].trim();
+                    const age = parseInt(row[2], 10) || null;
+                    const answers = { q1: name, q3: row[3] || '', q4: row[4] || '' };
+                    if (age) answers.q2 = age.toString();
+                    for (let qNum = 5; qNum <= 61; qNum++) {
+                        answers['q' + qNum] = row[qNum] !== undefined ? row[qNum].trim() : '';
                     }
-                } catch (csvErr) {
-                    console.info('GSheet live fetch note:', csvErr.message);
+                    masterList.push({
+                        id: 'RESP-GSheet-' + r.toString().padStart(3, '0'),
+                        source: 'Google Spreadsheet',
+                        submittedAt: timestamp,
+                        submittedFormatted: timestamp,
+                        respondent: { name, age, gender: row[3] || '', status: row[4] || '' },
+                        answers: this.normalizeQuestionnaireAnswers(answers, 'RESP-GSheet-' + r),
+                        otherAnswers: {}
+                    });
                 }
 
-                // 2. Synchronize with bundled/static rekap_kuesioner.json (contains archived Google Sheets data)
-                try {
-                    const res = await fetch('./rekap_kuesioner.json?t=' + Date.now());
-                    if (res.ok) {
-                        const serverData = await res.json();
-                        if (serverData && Array.isArray(serverData.responses)) {
-                            serverData.responses.forEach(sResp => {
-                                if (sResp.answers) {
-                                    sResp.answers = this.normalizeQuestionnaireAnswers(sResp.answers, sResp.id || '', false);
-                                }
-                                const exists = masterList.some(r => 
-                                    r.id === sResp.id || 
-                                    (r.respondent && sResp.respondent && r.respondent.name.toLowerCase() === sResp.respondent.name.toLowerCase() && r.submittedAt === sResp.submittedAt)
-                                );
-                                if (!exists) {
-                                    masterList.push(sResp);
-                                }
-                            });
-                        }
-                    }
-                } catch (jsonErr) {}
-
-                localStorage.setItem('temanjiwa_rekap_kuesioner_all', JSON.stringify(masterList));
+                this.adminResponses = masterList;
+                this.adminLastSyncAt = new Date();
                 if (showToastNotif) {
                     this.showToast(`Sinkronisasi selesai! ${masterList.length} responden terkumpul dari Google Spreadsheet 📊`);
                 }
                 setTimeout(() => this.initLucideIcons(), 50);
                 return masterList;
+            } catch (error) {
+                this.adminSyncError = error.message || 'Sinkronisasi Google Sheets gagal.';
+                if (error.message && error.message.startsWith('Sesi admin berakhir')) {
+                    this.isDeveloper = false;
+                    this.showDeveloperPanelModal = false;
+                    this.showSecretDevModal = true;
+                    this.adminResponses = [];
+                    localStorage.removeItem('temanjiwa_is_developer');
+                }
+                if (showToastNotif) this.showToast(this.adminSyncError);
+                return null;
             } finally {
                 this.isSyncingGSheet = false;
             }
@@ -2470,17 +2482,11 @@ Pesan Curhat Pengguna: ${promptText}`;
 
         // Push any local / browser-stored responses (e.g. from Teman - Teman) to Google Spreadsheet
         async pushPendingLocalResponsesToGoogleSheet(showToast = false) {
-            let masterList = JSON.parse(localStorage.getItem('temanjiwa_rekap_kuesioner_all') || '[]');
+            if (!this.isDeveloper) return;
+            const masterList = this.adminResponses;
             let pendingRecords = [];
 
-            // 1. Check master list records that are not from Google Spreadsheet
-            masterList.forEach(rec => {
-                if (rec.source !== 'Google Spreadsheet' && rec.respondent && rec.respondent.name) {
-                    pendingRecords.push(rec);
-                }
-            });
-
-            // 2. Scan all localStorage accounts for completed questionnaires
+            // Scan local accounts only after an administrator explicitly requests upload.
             for (let i = 0; i < localStorage.length; i++) {
                 const key = localStorage.key(i);
                 if (key && key.startsWith('temanjiwa_app_data_')) {
@@ -2553,7 +2559,7 @@ Pesan Curhat Pengguna: ${promptText}`;
                 return;
             }
             try {
-                const masterList = JSON.parse(localStorage.getItem('temanjiwa_rekap_kuesioner_all') || '[]');
+                const masterList = this.adminResponses;
                 if (masterList.length === 0) {
                     this.showToast('Belum ada data kuesioner untuk diekspor');
                     return;
@@ -2747,21 +2753,6 @@ Pesan Curhat Pengguna: ${promptText}`;
             };
         },
 
-        saveToMasterRekap(record) {
-            try {
-                let masterList = JSON.parse(localStorage.getItem('temanjiwa_rekap_kuesioner_all') || '[]');
-                const idx = masterList.findIndex(r => r.id === record.id || (r.respondent && r.respondent.accountEmail === record.respondent.accountEmail));
-                if (idx >= 0) {
-                    masterList[idx] = record;
-                } else {
-                    masterList.push(record);
-                }
-                localStorage.setItem('temanjiwa_rekap_kuesioner_all', JSON.stringify(masterList));
-            } catch (e) {
-                console.warn('Gagal menyimpan master rekap ke storage:', e);
-            }
-        },
-
         async sendResponseToServer(record) {
             const endpoints = ['./save_questionnaire.php', './api/save-questionnaire'];
             for (const ep of endpoints) {
@@ -2792,12 +2783,12 @@ Pesan Curhat Pengguna: ${promptText}`;
                 // Ensure synchronization first
                 let masterList = await this.syncWithGoogleSheets(false);
                 if (!masterList) {
-                    masterList = JSON.parse(localStorage.getItem('temanjiwa_rekap_kuesioner_all') || '[]');
+                    this.showToast(this.adminSyncError || 'Data spreadsheet belum tersedia.');
+                    return;
                 }
 
                 if (singleRecord && !masterList.some(r => r.id === singleRecord.id)) {
                     masterList.push(singleRecord);
-                    localStorage.setItem('temanjiwa_rekap_kuesioner_all', JSON.stringify(masterList));
                 }
 
                 const exportData = {
@@ -2835,7 +2826,7 @@ Pesan Curhat Pengguna: ${promptText}`;
                 return;
             }
             try {
-                const masterList = JSON.parse(localStorage.getItem('temanjiwa_rekap_kuesioner_all') || '[]');
+                const masterList = this.adminResponses;
                 const exportData = {
                     project: "TemanJiwa - Analisis UI/UX Mental Health Tracker untuk Generasi Z Menggunakan Metode Design Thinking",
                     researcher: "Risma Elfaryani",
