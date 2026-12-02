@@ -1,19 +1,16 @@
-const CACHE_NAME = 'temanjiwa-v12';
+const CACHE_NAME = 'temanjiwa-v2';
 const ASSETS = [
     './index.html',
-    './tailwind.generated.css',
     './style.css',
     './questionnaire-data.js',
     './app.js',
-    './water-illustration.svg',
     './icon.svg',
-    './icon-192.png',
-    './icon-512.png',
     './manifest.json'
 ];
 
 // Install Event
 self.addEventListener('install', event => {
+    self.skipWaiting();
     event.waitUntil(
         caches.open(CACHE_NAME).then(async cache => {
             for (const asset of ASSETS) {
@@ -24,7 +21,7 @@ self.addEventListener('install', event => {
                 }
             }
         })
-    ).then(() => self.skipWaiting());
+    );
 });
 
 // Activate Event - purge old caches immediately
@@ -42,29 +39,14 @@ self.addEventListener('activate', event => {
     );
 });
 
-self.addEventListener('message', event => {
-    if (event.data && event.data.type === 'SKIP_WAITING') {
-        self.skipWaiting();
-    }
-});
-
-// Fetch Event - Network first for app resources, never cache API responses.
+// Fetch Event - Network First with Cache Fallback for code assets
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
         return;
     }
 
-    const url = new URL(event.request.url);
-    if (url.pathname.startsWith('/api/') || url.pathname.endsWith('save_questionnaire.php') || url.pathname.endsWith('rekap_kuesioner.json')) {
-        event.respondWith(fetch(event.request));
-        return;
-    }
-
     event.respondWith(
         fetch(event.request).then(networkResponse => {
-            if (url.origin !== self.location.origin) {
-                return networkResponse;
-            }
             if (networkResponse && networkResponse.status === 200) {
                 const responseClone = networkResponse.clone();
                 caches.open(CACHE_NAME).then(cache => {

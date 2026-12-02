@@ -2,8 +2,7 @@
     "name": "TemanJiwa - Pelacak Kesehatan Mental & Self-Care",
     "short_name": "TemanJiwa",
     "description": "Sahabat Setia untuk Kesehatan Mental & Ketenangan Pikiranmu. Lacak mood, tidur, hidrasi, dan latihan pernapasan harian.",
-    "start_url": "./",
-    "scope": "./",
+    "start_url": "./index.html",
     "display": "standalone",
     "orientation": "portrait-primary",
     "background_color": "#F6FAFF",
@@ -17,18 +16,6 @@
             "src": "icon.svg",
             "sizes": "any",
             "type": "image/svg+xml",
-            "purpose": "any maskable"
-        },
-        {
-            "src": "icon-192.png",
-            "sizes": "192x192",
-            "type": "image/png",
-            "purpose": "any maskable"
-        },
-        {
-            "src": "icon-512.png",
-            "sizes": "512x512",
-            "type": "image/png",
             "purpose": "any maskable"
         }
     ]
