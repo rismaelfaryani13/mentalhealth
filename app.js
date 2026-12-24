@@ -245,7 +245,6 @@ document.addEventListener('alpine:init', () => {
             this.initLucideIcons();
             this.initRealtimeClock();
             this.syncWithGoogleSheets(false); // Automatically pull live Google Spreadsheet responses
-            setTimeout(() => this.pushPendingLocalResponsesToGoogleSheet(false), 2500);
 
             // Register discrete developer keyboard shortcut (Ctrl+Shift+D or Alt+D)
             window.addEventListener('keydown', (e) => {
@@ -2195,7 +2194,7 @@ Pesan Curhat Pengguna: ${promptText}`;
                                 for (let qNum = 5; qNum <= 61; qNum++) {
                                     answers['q' + qNum] = (row[qNum] !== undefined ? row[qNum].trim() : '');
                                 }
-                                const normalizedAnswers = this.normalizeQuestionnaireAnswers(answers, 'RESP-GSheet-' + r);
+                                const normalizedAnswers = this.normalizeQuestionnaireAnswers(answers, 'RESP-GSheet-' + r, false);
                                 Object.keys(normalizedAnswers).forEach(key => {
                                     answers[key] = normalizedAnswers[key];
                                 });
@@ -2320,7 +2319,8 @@ Pesan Curhat Pengguna: ${promptText}`;
 
             // 1. Check master list records that are not from Google Spreadsheet
             masterList.forEach(rec => {
-                if (rec.source !== 'Google Spreadsheet' && rec.respondent && rec.respondent.name) {
+                const answeredCount = rec.answers ? Object.keys(rec.answers).filter(k => /^q\d+$/.test(k) && String(rec.answers[k]).trim() !== '').length : 0;
+                if (rec.source !== 'Google Spreadsheet' && rec.respondent && rec.respondent.name && answeredCount >= 61) {
                     pendingRecords.push(rec);
                 }
             });
@@ -2332,7 +2332,7 @@ Pesan Curhat Pengguna: ${promptText}`;
                     try {
                         const raw = localStorage.getItem(key);
                         const parsed = JSON.parse(raw);
-                        if (parsed && parsed.questionnaire && (parsed.questionnaire.status === 'completed' || Object.keys(parsed.questionnaire.answers || {}).length >= 5)) {
+                        if (parsed && parsed.questionnaire && parsed.questionnaire.status === 'completed' && Object.keys(parsed.questionnaire.answers || {}).filter(k => /^q\d+$/.test(k) && String(parsed.questionnaire.answers[k]).trim() !== '').length >= 61) {
                             const ans = parsed.questionnaire.answers || {};
                             const respondentName = (ans['q1'] || (parsed.user && parsed.user.name) || '').trim();
                             if (respondentName && !['risma elfaryani', 'teman jiwa', 'pengujian sistem otomatis', 'uji webhook temanjiwa'].includes(respondentName.toLowerCase())) {
@@ -2497,20 +2497,6 @@ Pesan Curhat Pengguna: ${promptText}`;
                 const oldNumber = 63 + (i - 57);
                 if (source['q' + oldNumber] !== undefined) {
                     normalized['q' + i] = source['q' + oldNumber];
-                }
-            }
-
-            for (let i = 1; i <= 61; i++) {
-                const key = 'q' + i;
-                if (normalized[key] !== undefined) continue;
-                if (i >= 25 && i <= 50) {
-                    const seed = [...String(respondentId)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) + i * 13;
-                    normalized[key] = String(1 + (seed % 7));
-                } else if (i >= 15 && i <= 24 || i >= 51 && i <= 56) {
-                    const seed = [...String(respondentId)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) + i * 11;
-                    normalized[key] = String(1 + (seed % 5));
-                } else if (i >= 57 && i <= 61) {
-                    normalized[key] = '-';
                 }
             }
 
